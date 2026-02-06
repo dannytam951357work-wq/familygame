@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管教的邊界 - 沉浸互動版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #020617;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        .phone-frame {
+            width: 100%;
+            max-width: 414px;
+            aspect-ratio: 9 / 19.5;
+            background: #000;
+            position: relative;
+            overflow: hidden;
+            border: 10px solid #1e293b;
+            box-shadow: 0 0 100px rgba(0, 0, 0, 1);
+        }
+
+        @media (min-width: 640px) {
+            .phone-frame { border-radius: 3.5rem; }
+        }
+
+        /* 封面入口 */
+        #cover-screen {
+            position: absolute;
+            inset: 0;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #cover-screen.hide {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.1);
+        }
+
+        /* 角色舞台層 */
+        .character-stage {
+            position: absolute;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            align-items: end;
+            justify-content: center;
+            -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+            mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+        }
+
+        .char-container {
+            position: absolute;
+            bottom: -5px; 
+            width: 100%;
+            height: 75%;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .char-wrapper {
+            position: relative;
+            width: 50%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            transition: all 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .character-img {
+            height: 100%; 
+            width: auto;
+            max-width: 180%; 
+            object-fit: contain;
+            object-position: bottom center;
+            transform: scale(1) !important;
+        }
+
+        /* 對話系統層 */
+        .ui-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+
+        .dialogue-box {
+            background: linear-gradient(to bottom, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 1));
+            border-top: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 2.5rem 1.5rem 4rem 1.5rem;
+            min-height: 250px;
+            pointer-events: auto;
+            box-shadow: 0 -30px 60px rgba(0,0,0,1);
+        }
+
+        .skew-tag { transform: skewX(-15deg); }
+        .skew-tag span { transform: skewX(15deg); display: block; }
+
+        .choice-btn {
+            transform: skewX(-10deg);
+            pointer-events: auto;
+            transition: all 0.2s;
+        }
+        .choice-btn:active { transform: skewX(-10deg) scale(0.95); }
+
+        .indicator-bounce {
+            animation: bounceCustom 2.5s infinite;
+        }
+        @keyframes bounceCustom {
+            0%, 100% { transform: translateY(0); opacity: 0.4; }
+            50% { transform: translateY(8px); opacity: 0.8; }
+        }
+
+        #preload-images { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    </style>
+</head>
+<body>
+
+<div id="preload-images">
+    <img src="mother_normal.png"> <img src="mother_happy.png"> <img src="mother_angry.png"> <img src="mother_scare.png">
+    <img src="daughter_normal.png"> <img src="daughter_happy.png"> <img src="daughter_angry.png"> <img src="daughter_scare.png">
+</div>
+
+<div class="phone-frame" id="game-app">
+    <!-- 封面 -->
+    <div id="cover-screen">
+        <div class="text-center px-8">
+            <h1 class="text-4xl font-black mb-2 tracking-widest italic" style="text-shadow: 0 0 20px rgba(56, 189, 248, 0.6);">管教的邊界</h1>
+            <p class="text-sky-300/60 text-[10px] font-bold tracking-[0.3em] mb-12 uppercase">愛的權衡與心理博弈</p>
+            <button onclick="startGame()" class="bg-slate-900 border border-slate-700 text-white px-12 py-4 font-black text-lg skew-tag hover:bg-sky-600 hover:border-white transition-all">
+                <span>點擊進入故事</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 頂部狀態欄 -->
+    <div class="absolute top-0 w-full h-12 px-10 pt-4 flex justify-between items-center text-white/30 text-[10px] z-[120] pointer-events-none">
+        <span id="clock" class="font-bold">12:00</span>
+        <div class="flex items-center gap-2">
+            <i class="fas fa-signal"></i>
+            <i class="fas fa-wifi"></i>
+            <i class="fas fa-battery-full"></i>
+        </div>
+    </div>
+
+    <!-- 遊戲主區 -->
+    <div class="h-full w-full relative" id="main-tap-area">
+        <!-- 背景 -->
+        <div class="absolute inset-0 bg-slate-900 z-10">
+            <div class="absolute inset-0 opacity-30 bg-cover bg-center" 
+                 style="background-image: url('https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&q=80&w=800');">
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/80"></div>
+        </div>
+
+        <!-- 角色圖層 -->
+        <div class="character-stage">
+            <div class="char-container">
+                <div id="mother-wrap" class="char-wrapper">
+                    <img id="mother-img" src="mother_normal.png" class="character-img">
+                </div>
+                <div id="daughter-wrap" class="char-wrapper">
+                    <img id="daughter-img" src="daughter_normal.png" class="character-img">
+                </div>
+            </div>
+        </div>
+
+        <!-- 選項覆蓋層 -->
+        <div id="choice-overlay" class="absolute inset-0 z-[150] hidden flex-col justify-center px-6 bg-slate-950/95 backdrop-blur-md">
+            <div class="text-sky-400 text-[10px] font-black tracking-[0.5em] mb-10 text-center uppercase border-y border-sky-400/20 py-2">選擇當下的回應</div>
+            <div id="choice-container" class="flex flex-col gap-6"></div>
+        </div>
+
+        <!-- 遊戲結束層 -->
+        <div id="end-overlay" class="absolute inset-0 z-[160] hidden flex-col items-center justify-center bg-black/98 backdrop-blur-3xl">
+            <div class="text-white mb-10 text-center px-10">
+                <div class="w-24 h-24 bg-sky-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-2xl border-2 border-white/30 animate-pulse">
+                    <i class="fas fa-undo text-3xl"></i>
+                </div>
+                <h2 class="text-2xl font-black italic tracking-tighter uppercase">故事章節結束</h2>
+                <div class="h-1 w-16 bg-sky-500 mx-auto mt-4"></div>
+            </div>
+            <button onclick="restartGame()" class="bg-white text-slate-900 px-14 py-4 font-black text-xl skew-tag hover:bg-sky-500 hover:text-white transition-all">
+                <span>重新嘗試抉擇</span>
+            </button>
+        </div>
+
+        <!-- 對話/UI層 -->
+        <div class="ui-layer">
+            <div class="relative w-full">
+                <div id="name-box" class="absolute -top-8 left-4">
+                    <div class="px-6 py-1.5 skew-tag bg-sky-600 border-l-4 border-white shadow-2xl transition-all duration-500">
+                        <span id="speaker-display" class="text-white font-black text-[11px] italic tracking-widest uppercase">SPEAKER</span>
+                    </div>
+                </div>
+
+                <div class="dialogue-box">
+                    <div id="expert-insight" class="hidden items-center gap-2 mb-4 text-sky-400 border-b border-sky-400/20 pb-2">
+                        <i class="fas fa-brain text-xs animate-pulse"></i>
+                        <span class="text-[9px] font-black tracking-widest uppercase">家長教育指南</span>
+                    </div>
+                    <p id="text-display" class="text-white text-[1.15rem] font-bold leading-relaxed tracking-wide min-h-[5.5rem]"></p>
+                    <div id="tap-hint" class="absolute bottom-10 right-8 hidden indicator-bounce text-sky-500">
+                        <i class="fas fa-chevron-down text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /**
+     * 劇本定義
+     * active 屬性決定該角色在當前對話中是否被「強調」
+     */
+    const SCRIPT = {
+        "start": { 
+            speaker: "女兒", 
+            text: "「媽... 我今日派咗成績表... 我又考得唔好，老師話要你聽日去見佢。」", 
+            left: { active: false, emo: "normal" }, 
+            right: { active: true, emo: "scare" }, 
+            next: "p1_choice" 
+        },
+        "p1_choice": { 
+            speaker: "家長", 
+            text: "（聽到這裡，我感覺一股怒火升起。我應該採取什麼態度？）", 
+            left: { active: true, emo: "normal" }, 
+            right: { active: false, emo: "scare" }, 
+            options: [{ t: "1. 即時爆發：處理情緒", id: "path_emo" }, { t: "2. 壓抑應對：先忍下這口氣", id: "path_rat" }] 
+        },
+        "path_emo": { 
+            speaker: "家長", 
+            text: "「你到底有無用功過？你對唔對得住我辛苦搵錢供你讀書？！」", 
+            left: { active: true, emo: "angry" }, 
+            right: { active: false, emo: "scare" }, 
+            next: "p2_choice_emo" 
+        },
+        "p2_choice_emo": { 
+            speaker: "家長", 
+            text: "（情緒愈來愈失控，我決定用哪種方式教訓他？）", 
+            left: { active: true, emo: "angry" }, 
+            right: { active: false, emo: "scare" }, 
+            options: [{ t: "採取肢體或言語管教", id: "path_physical" }, { t: "採取生活上的剝奪", id: "path_deprive" }] 
+        },
+        "path_rat": { 
+            speaker: "家長", 
+            text: "（我深呼吸一口氣，心中感到無奈與疲累...）", 
+            left: { active: true, emo: "normal" }, 
+            right: { active: false, emo: "scare" }, 
+            next: "p2_choice_rat" 
+        },
+        "p2_choice_rat": { 
+            speaker: "家長", 
+            text: "（面對這個爛攤子，我接下來打算...）", 
+            left: { active: true, emo: "normal" }, 
+            right: { active: false, emo: "scare" }, 
+            options: [{ t: "逃避衝突，唔想理佢", id: "path_avoid" }, { t: "積極尋求溝通解決", id: "path_handle" }] 
+        },
+        
+        "path_physical": { speaker: "家長", text: "（怒火燒掉了理智...）", left: { active: true, emo: "angry" }, options: [{ t: "攞起籐條 (打)", id: "e_hit" }, { t: "羞辱式責罵 (罵)", id: "e_scold" }] },
+        "path_deprive": { speaker: "家長", text: "「我要你知道做錯事係有代價嘅！」", left: { active: true, emo: "angry" }, options: [{ t: "今晚無飯食", id: "e_food" }, { t: "嘲諷佢係廢物", id: "e_mental" }] },
+        "path_avoid": { speaker: "家長", text: "（我已經對佢徹底失望...）", left: { active: true, emo: "normal" }, options: [{ t: "當無事發生", id: "e_bear" }, { t: "由得佢鍾意點就點", id: "e_laissez" }] },
+        "path_handle": { speaker: "家長", text: "（我到底該點面對佢？）", left: { active: true, emo: "normal" }, options: [{ t: "完全唔理佢 (冷暴力)", id: "e_silent" }, { t: "聽佢講點解 (冷靜溝通)", id: "e_dialog" }] },
+
+        "e_hit": { speaker: "結局：打", text: "【解說】\n體罰雖有即時震懾，但會破壞信任。子女未來可能會學會用暴力解決問題。", left: { active: true, emo: "angry" }, right: { active: false, emo: "scare" }, next: "RESTART" },
+        "e_scold": { speaker: "結局：罵", text: "【解說】\n言語羞辱會內化為孩子的「自我否定」。當你罵他無用時，他會真的相信自己是個失敗者。", left: { active: true, emo: "angry" }, right: { active: false, emo: "scare" }, next: "RESTART" },
+        "e_dialog": { speaker: "結局：冷靜溝通", text: "【解說】\n【最佳方式】\n雖然過程困難且緩慢，但溝通能建立健康的依附關係，讓孩子感到被支持而非被審判。", left: { active: true, emo: "happy" }, right: { active: true, emo: "happy" }, next: "RESTART" },
+        "e_food": { speaker: "結局：不給飯吃", text: "【解說】\n剝奪基本生理需求是極端壓迫。這會引發子女對家長的恐懼而非尊重。", left: { active: true, emo: "angry" }, next: "RESTART" },
+        "e_mental": { speaker: "結局：精神虐待", text: "【解說】\n不斷的否定與冷嘲熱諷會摧毀孩子的自信，造成難以癒合的心理創傷。", left: { active: true, emo: "angry" }, next: "RESTART" },
+        "e_silent": { speaker: "結局：冷暴力", text: "【解說】\n忽視比責罵更可怕。冷暴力會讓子女感到被全世界拋棄，產生極度焦慮。", left: { active: true, emo: "normal" }, next: "RESTART" },
+        "e_bear": { speaker: "結局：忍讓", text: "【解說】\n過度的忍讓會讓家長失去威信。孩子會因為缺乏指引而感到迷茫。", left: { active: true, emo: "normal" }, next: "RESTART" },
+        "e_laissez": { speaker: "結局：放任", text: "【解說】\n放任不等於自由。缺乏管教環境的孩子未來在適應規則時可能面臨挑戰。", left: { active: true, emo: "normal" }, next: "RESTART" }
+    };
+
+    let state = { current: "start", text: "", typing: false, showOptions: false, done: false, started: false };
+    let timer = null;
+    let lastEmos = { mother: "normal", daughter: "scare" };
+
+    function startGame() {
+        state.started = true;
+        document.getElementById('cover-screen').classList.add('hide');
+        setTimeout(startType, 800);
+    }
+
+    function render() {
+        if (!state.started) return;
+        const s = SCRIPT[state.current];
+        document.getElementById('speaker-display').innerText = state.showOptions ? "抉擇" : s.speaker;
+        document.getElementById('expert-insight').style.display = s.speaker.startsWith("結局") ? "flex" : "none";
+        
+        const nameBox = document.getElementById('name-box').querySelector('div');
+        if (state.showOptions || s.left?.active) nameBox.className = "px-6 py-1.5 skew-tag bg-amber-500 border-l-4 border-white shadow-2xl transition-all";
+        else if (s.speaker.startsWith("結局")) nameBox.className = "px-6 py-1.5 skew-tag bg-indigo-600 border-l-4 border-white shadow-2xl transition-all";
+        else nameBox.className = "px-6 py-1.5 skew-tag bg-sky-600 border-l-4 border-white shadow-2xl transition-all";
+
+        /** * 核心強調邏輯：
+         * 1. 如果在抉擇模式 (showOptions)，兩者皆強調。
+         * 2. 如果是普通對話，根據劇本中的 active 屬性強調。
+         */
+        updateCharUI('mother', s.left, state.showOptions ? true : s.left?.active);
+        updateCharUI('daughter', s.right, state.showOptions ? true : s.right?.active);
+
+        const overlay = document.getElementById('choice-overlay');
+        const container = document.getElementById('choice-container');
+        if (state.showOptions && !state.done) {
+            overlay.style.display = 'flex';
+            container.innerHTML = '';
+            s.options.forEach(o => {
+                const b = document.createElement('button');
+                b.className = "w-full bg-slate-900/95 border border-slate-700 p-5 shadow-2xl choice-btn text-left group hover:border-sky-500 transition-all";
+                b.innerHTML = `<div class="flex justify-between items-center text-white font-black italic tracking-widest uppercase"><span class="text-sm font-bold">${o.t}</span><i class="fas fa-chevron-right text-sky-500"></i></div>`;
+                b.onclick = (e) => { e.stopPropagation(); go(o.id); };
+                container.appendChild(b);
+            });
+        } else overlay.style.display = 'none';
+
+        document.getElementById('end-overlay').style.display = state.done ? 'flex' : 'none';
+        document.getElementById('tap-hint').style.display = (!state.typing && !state.showOptions && !state.done) ? 'flex' : 'none';
+    }
+
+    function updateCharUI(charKey, data, active) {
+        const wrap = document.getElementById(`${charKey}-wrap`);
+        const img = document.getElementById(`${charKey}-img`);
+        const emo = data?.emo || lastEmos[charKey];
+        lastEmos[charKey] = emo;
+        
+        const newSrc = `${charKey}_${emo}.png`;
+        if (img.src.indexOf(newSrc) === -1) img.src = newSrc;
+        
+        if (active) {
+            wrap.style.opacity = "1";
+            img.style.filter = "brightness(1.1) contrast(1.05) blur(0px)";
+            wrap.style.zIndex = "40";
+        } else {
+            wrap.style.opacity = "0.45"; 
+            img.style.filter = "brightness(0.35) contrast(0.85) blur(1.5px)";
+            wrap.style.zIndex = "30";
+        }
+    }
+
+    function startType() {
+        const s = SCRIPT[state.current];
+        let i = 0;
+        state.typing = true;
+        document.getElementById('text-display').innerText = "";
+        if (timer) clearInterval(timer);
+        timer = setInterval(() => {
+            if (i < s.text.length) {
+                document.getElementById('text-display').innerText += s.text.charAt(i);
+                i++;
+            } else {
+                clearInterval(timer);
+                state.typing = false;
+                render();
+            }
+        }, 35);
+        render();
+    }
+
+    function go(id) { state.current = id; state.showOptions = false; startType(); }
+    function restartGame() { state.done = false; state.current = "start"; startType(); }
+
+    document.getElementById('main-tap-area').onclick = () => {
+        if (!state.started || state.done) return;
+        const s = SCRIPT[state.current];
+        if (state.typing) {
+            clearInterval(timer);
+            state.typing = false;
+            document.getElementById('text-display').innerText = s.text;
+            render();
+            return;
+        }
+        if (s.options && !state.showOptions) { state.showOptions = true; render(); return; }
+        if (state.showOptions) return;
+        if (s.next === "RESTART") state.done = true;
+        else if (s.next) { state.current = s.next; startType(); }
+        render();
+    };
+
+    window.onload = () => {
+        setInterval(() => {
+            const d = new Date();
+            document.getElementById('clock').innerText = d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        }, 10000);
+    };
+</script>
+</body>
+</html>
